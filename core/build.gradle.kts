@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "net.cakeyfox.foxy"
-version = "1.0.0"
+version = "1.9.9"
 
 kotlin {
     jvm()
@@ -65,7 +65,16 @@ kotlin {
     }
 }
 
+// Local development publishes under the JitPack group so a checkout of DatabaseUtils can be
+// picked up by dependents without touching their version catalog.
+val isLocalPublish = (findProperty("localPublish") as String?)?.toBoolean() == true
+
 mavenPublishing {
     publishToMavenCentral()
-    coordinates(group.toString(), "core", version.toString())
+
+    coordinates(
+        if (isLocalPublish) "com.github.CakeyFox.DatabaseUtils" else group.toString(),
+        "core",
+        version.toString()
+    )
 }

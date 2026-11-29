@@ -187,6 +187,7 @@ data class AntiRaidModule(
     val timeoutDuration: Long = 10000,
     val whitelistedChannels: List<String> = emptyList(),
     val whitelistedRoles: List<String> = emptyList(),
+    val suspiciousAccountMaxAgeMs: Long = 7 * 24 * 60 * 60 * 1000L,
 )
 
 @Serializable

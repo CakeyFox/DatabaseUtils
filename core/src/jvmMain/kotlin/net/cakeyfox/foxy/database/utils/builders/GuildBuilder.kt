@@ -415,6 +415,7 @@ class AntiRaidModuleBuilder {
     var newUsersThreshold: Long? = null
     var messagesThreshold: Long? = null
     var alertChannel: String? = null
+    var suspiciousAccountMaxAgeMs: Long? = null
 
     fun toDocument(prefix: String): Map<String, Any?> {
         val map = mutableMapOf<String, Any?>()
@@ -431,6 +432,7 @@ class AntiRaidModuleBuilder {
         alertChannel?.let { map["$prefix.alertChannel"] = it }
         actionForMaxWarns?.let { map["$prefix.actionForMaxWarns"] = it }
         timeoutDuration?.let { map["$prefix.timeoutDuration"] = it }
+        suspiciousAccountMaxAgeMs?.let { map["$prefix.suspiciousAccountMaxAgeMs"] = it }
         return map
     }
 }
