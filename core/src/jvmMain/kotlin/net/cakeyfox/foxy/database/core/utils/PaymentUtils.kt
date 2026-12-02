@@ -61,6 +61,17 @@ class PaymentUtils(
         }
     }
 
+    /**
+     * Finds a checkout by id regardless of approval state. [getCheckout] intentionally only
+     * returns pending checkouts, which makes it unusable for support tooling that needs to
+     * inspect already-approved payments.
+     */
+    suspend fun getCheckoutById(checkoutId: String): Checkout? {
+        return client.withRetry {
+            client.collections.checkouts.findOne(eq("checkoutId", checkoutId))
+        }
+    }
+
     suspend fun getProductFromStore(productId: String): StoreItem? {
         return client.withRetry {
             client.collections.storeItems.findOne(eq("itemId", productId))

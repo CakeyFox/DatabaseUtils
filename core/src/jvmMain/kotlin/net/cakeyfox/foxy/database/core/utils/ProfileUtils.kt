@@ -99,6 +99,30 @@ class ProfileUtils(
         }
     }
 
+    /** Inserts a new background. Returns `false` when one with the same [Background.id] already exists. */
+    suspend fun registerBackground(background: Background): Boolean {
+        return client.withRetry {
+            if (client.collections.backgrounds.exists(Document("id", background.id))) {
+                false
+            } else {
+                client.collections.backgrounds.insertOne(background)
+                true
+            }
+        }
+    }
+
+    /** Replaces an existing background. Returns `false` when it does not exist. */
+    suspend fun updateBackground(background: Background): Boolean {
+        return client.withRetry {
+            if (!client.collections.backgrounds.exists(Document("id", background.id))) {
+                false
+            } else {
+                client.collections.backgrounds.replaceOne(Document("id", background.id), background)
+                true
+            }
+        }
+    }
+
     suspend fun getLayout(layoutId: String): Layout? {
         return client.withRetry {
             client.collections.layouts.findOne(Document("id", layoutId))

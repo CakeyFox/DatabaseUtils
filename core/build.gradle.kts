@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "net.cakeyfox.foxy"
-version = "1.9.9"
+version = "2.0.0"
 
 kotlin {
     jvm()
@@ -16,6 +16,8 @@ kotlin {
     }
 
     applyDefaultHierarchyTemplate()
+
+    jvmToolchain(21)
 
     targets.configureEach {
         withSourcesJar()
