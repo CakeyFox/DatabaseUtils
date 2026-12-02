@@ -112,7 +112,7 @@ data class UserPremium(
 
 @Serializable
 data class UserSettings(
-    val language: String = "pt-BR"
+    val language: String = "en-US"
 )
 
 @Serializable

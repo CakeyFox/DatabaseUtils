@@ -81,7 +81,7 @@ data class InviteBlockerSettings(
     val blockDisboardInvites: Boolean = false,
     val allowInvitesFromThisServer: Boolean = false,
     val blockDiscordBotInvites: Boolean = false,
-    val message: String? = WebhookText.contentJson("{@user}, você não pode enviar convites aqui!"),
+    val message: String? = WebhookText.contentJson("{@user}, you can't send invites here!"),
     val blockProfileInvitesAutomodRuleId: String? = null
 )
 
@@ -139,7 +139,7 @@ data class PermissionOverrides(
 @Serializable
 data class YouTubeChannel(
     val channelId: String,
-    val notificationMessage: String? = WebhookText.contentJson("{channel.name} postou vídeo novo! {video.url}"),
+    val notificationMessage: String? = WebhookText.contentJson("{channel.name} posted a new video! {video.url}"),
     val channelToSend: String? = null,
     val notifiedVideos: List<Video>? = emptyList(),
 ) {
@@ -154,12 +154,12 @@ data class YouTubeChannel(
 @Serializable
 data class WelcomerModule(
     val isEnabled: Boolean = false,
-    val joinMessage: String? = WebhookText.contentJson("{@user}, entrou no servidor!"),
+    val joinMessage: String? = WebhookText.contentJson("{@user}, joined the server!"),
     val alertWhenUserLeaves: Boolean = false,
     val sendDmWelcomeMessage: Boolean = false,
     val dmWelcomeMessage: String? = null,
     val randomJoinMessages: RandomJoinMessages? = RandomJoinMessages(),
-    val leaveMessage: String? = WebhookText.contentJson("{@user}, saiu do servidor!"),
+    val leaveMessage: String? = WebhookText.contentJson("{@user}, left the server!"),
     val joinChannel: String? = null,
     val leaveChannel: String? = null,
 ) {
@@ -274,7 +274,7 @@ data class AutoRoleModule(
 @Serializable
 data class GuildSettings(
     val prefix: String = ".",
-    val language: String = "pt-BR",
+    val language: String = "en-US",
     val disabledCommands: List<String> = emptyList(),
     val blockedChannels: List<String> = emptyList(),
     val sendMessageIfChannelIsBlocked: Boolean = false,
