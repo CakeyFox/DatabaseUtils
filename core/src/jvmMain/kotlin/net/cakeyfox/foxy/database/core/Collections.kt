@@ -19,10 +19,6 @@ import net.cakeyfox.foxy.database.data.store.DailyStore
 import net.cakeyfox.foxy.database.data.store.StoreItem
 import net.cakeyfox.foxy.database.data.user.FoxyUser
 
-/**
- * The single source of truth for collection names. Every [TypedCollection] binds a model to one of
- * these, so a collection name is never a literal scattered through the CRUD code again.
- */
 private object Names {
     const val GUILDS = "guilds"
     const val USERS = "users"

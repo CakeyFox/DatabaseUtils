@@ -7,6 +7,7 @@ import org.bson.Document
 import mu.KotlinLogging
 import com.mongodb.client.model.Filters.eq
 import com.mongodb.client.model.ReturnDocument
+import com.mongodb.client.model.Sorts
 import com.mongodb.client.model.Updates.pull
 import com.mongodb.client.model.Updates.push
 import com.mongodb.client.model.Updates.set
@@ -43,9 +44,10 @@ class GuildUtils(
     private val guildCache = Caffeine.newBuilder()
         .expireAfterWrite(1, TimeUnit.MINUTES)
         .build<String, Guild>()
-    private val guildErrorCache = Caffeine.newBuilder()
-    .expireAfterWrite(1, TimeUnit.MINUTES)
-    .build<String, List<GuildErrors>>()
+
+    private companion object {
+        private const val MAX_ERRORS_PER_GUILD = 10
+    }
 
     internal fun updateCache(guildId: String, guild: Guild) {
         guildCache.put(guildId, guild)
@@ -75,12 +77,16 @@ class GuildUtils(
         errorMessage: String? = null,
         affectedMembers: List<String>? = emptyList(),
         requiredPermission: String? = null,
+        action: String? = null,
     ) {
         return client.withRetry {
             val errorLength = client.collections.guildErrors.count(eq("guildId", guildId))
 
-            if (errorLength >= 10) {
-                client.collections.guildErrors.deleteOne(eq("guildId", guildId))
+            if (errorLength >= MAX_ERRORS_PER_GUILD) {
+                client.collections.guildErrors.deleteOldest(
+                    filter = eq("guildId", guildId),
+                    sort = Sorts.ascending("createdAt")
+                )
             }
 
             client.collections.guildErrors.insertOne(
@@ -89,29 +95,26 @@ class GuildUtils(
                     errorCode,
                     affectedMembers,
                     errorMessage,
-                    requiredPermission
+                    requiredPermission,
+                    action,
+                    Clock.System.now()
                 )
             )
-
-            guildErrorCache.invalidate(guildId)
-            guildErrorCache.put(guildId, client.collections.guildErrors.findMany(eq("guildId", guildId)))
         }
     }
 
     suspend fun getErrorLogFromGuild(guildId: String): List<GuildErrors> {
         return client.withRetry {
-            val logs = client.collections.guildErrors.findMany(eq("guildId", guildId))
-
-            guildErrorCache.put(guildId, logs)
-            return@withRetry logs
+            client.collections.guildErrors.findMany(
+                filter = eq("guildId", guildId),
+                sort = Sorts.descending("createdAt")
+            )
         }
     }
 
     suspend fun clearErrorLogFromGuild(guildId: String) {
         return client.withRetry {
             client.collections.guildErrors.deleteMany(eq("guildId", guildId))
-
-            guildErrorCache.invalidate(guildId)
         }
     }
 
@@ -186,10 +189,6 @@ class GuildUtils(
         }
     }
 
-    /**
-     * Fetches a guild, creating it if it doesn't exist yet.
-     * Always goes through the cache.
-     */
     suspend fun getGuild(guildId: String): Guild {
         return client.withRetry {
             guildCache.getIfPresent(guildId)?.let { return@withRetry it }
@@ -214,11 +213,6 @@ class GuildUtils(
         }
     }
 
-    /**
-     * Same semantics as [getGuild] but returns null instead of creating
-     * a new guild when none exists. Shares the same cache so the two
-     * methods never disagree about a guild's state.
-     */
     suspend fun getGuildOrNull(guildId: String): Guild? {
         return client.withRetry {
             guildCache.getIfPresent(guildId)?.let { return@withRetry it }
@@ -236,12 +230,6 @@ class GuildUtils(
         }
     }
 
-    /**
-     * Applies [block] as an atomic findOneAndUpdate, returning the
-     * post-update document directly from Mongo instead of doing a
-     * separate updateOne + find round trip. The cache is always
-     * refreshed with the fresh value.
-     */
     suspend fun updateGuild(guildId: String, block: GuildBuilder.() -> Unit) {
         return client.withRetry {
             val builder = GuildBuilder().apply(block)
@@ -275,15 +263,6 @@ class GuildUtils(
         }
     }
 
-    /**
-     * Register a punishment as a [Case] and stores the id
-     * @param guildId
-     * @param punishedMembers
-     * @param staff
-     * @param type The punishment [CaseType]
-     * @param reason
-     * @param duration The punishment duration using [Instant]
-     */
     suspend fun registerPunishmentAsCase(
         guildId: String,
         punishedMembers: List<String>,
@@ -323,11 +302,6 @@ class GuildUtils(
         }
     }
 
-    /**
-     * NOTE: this increments `registeredCases` directly on Mongo, bypassing
-     * the Guild cache. It also invalidates the cache so a subsequent
-     * getGuild() doesn't return a stale registeredCases count.
-     */
     private suspend fun getNextCaseId(guildId: String): Long {
         return client.withRetry {
             val result = client.collections.guilds.findOneAndUpdate(

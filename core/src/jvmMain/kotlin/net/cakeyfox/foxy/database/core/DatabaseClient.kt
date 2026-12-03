@@ -122,10 +122,6 @@ class DatabaseClient() {
         scheduleIndexCreation()
     }
 
-    /**
-     * Runs in the background so a slow or unauthorized index build never delays startup. Index
-     * creation is idempotent, so reconnecting (which calls [connect] again) is harmless.
-     */
     private fun scheduleIndexCreation() {
         coroutineScope.launch(coroutineDispatcher) {
             try {
@@ -156,11 +152,6 @@ class DatabaseClient() {
         }
     }
 
-    /**
-     * Only transient driver failures are retried. Retrying on every [Exception] meant validation
-     * errors, serialization failures and even `require(...)` calls triggered a close+reconnect and
-     * were replayed up to 3 times, masking the real cause.
-     */
     private suspend fun <T> withDatabaseRetry(
         retries: Int = 3,
         block: suspend MongoDatabase.() -> T

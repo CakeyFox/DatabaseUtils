@@ -51,8 +51,6 @@ class UserUtils(val client: DatabaseClient) {
         .expireAfterWrite(1, TimeUnit.MINUTES)
         .build<String, FoxyUser>()
 
-    /** Marriages are looked up by either partner's id, so a single
-     *  Marry is cached under both `firstUser.id` and `secondUser.id`. */
     @PublishedApi
     internal val marriageCache = Caffeine.newBuilder()
         .expireAfterWrite(1, TimeUnit.MINUTES)
@@ -94,16 +92,6 @@ class UserUtils(val client: DatabaseClient) {
         }
     }
 
-    /**
-     * Fetches a user's profile, optionally projecting to specific [fields].
-     *
-     * Caching only applies to *full-profile* requests (no [fields] passed):
-     * that's the only case where we have a complete document to safely
-     * cache. Narrow field projections still hit Mongo directly with a
-     * projection — caching those would mean either serving stale partial
-     * data from unrelated reads, or discarding the DB-side projection and
-     * always pulling the full document, which defeats its purpose.
-     */
     @Suppress("UNCHECKED_CAST")
     suspend inline fun <reified T> getFoxyProfile(
         userId: String,
@@ -197,15 +185,6 @@ class UserUtils(val client: DatabaseClient) {
         }
     }
 
-    /**
-     * Rewritten to increment `voteCount` and `userCakes.balance` atomically
-     * via `$inc` instead of the previous read-then-write pattern (read
-     * voteCount/balance, add in application code, write back). That pattern
-     * is a lost-update race condition even without a cache: two concurrent
-     * votes from the same user (or a vote landing between two getFoxyProfile
-     * reads) can silently drop one of the increments. `$inc` is atomic at
-     * the database level regardless of caching.
-     */
     suspend fun addVote(userId: String) {
         client.withRetry {
             if (client.collections.users.findById(userId) == null) {
@@ -235,10 +214,6 @@ class UserUtils(val client: DatabaseClient) {
         }
     }
 
-    /**
-     * @param sender the user giving the reputation. Defaults to [userId] to preserve the previous
-     * behavior, but callers should pass the actual giver.
-     */
     suspend fun addReputation(userId: String, reason: String, sender: String = userId) {
         client.withRetry {
             if (client.collections.users.findById(userId) == null) createUser(userId)
@@ -268,13 +243,6 @@ class UserUtils(val client: DatabaseClient) {
         }
     }
 
-    /**
-     * Not cached: this needs a live count of users with a strictly higher
-     * balance than the target user, which changes any time *any* user's
-     * balance changes. Caching it per-user would require invalidating on
-     * every other user's cake gain/loss, which isn't worth it for a value
-     * that's cheap to compute on demand.
-     */
     suspend fun getUserRankPosition(userId: String): Int {
         val userCakes = getFoxyProfile<Double?>(userId, "userCakes.balance") ?: return -1
 
@@ -285,8 +253,6 @@ class UserUtils(val client: DatabaseClient) {
         return (countAbove + 1).toInt()
     }
 
-    // Not cached, for the same reason as getUserRankPosition: it's a live
-    // aggregate/sorted view over the whole collection, not a per-user read.
     suspend fun getCakesLeaderboardPage(page: Int, pageSize: Int? = 10): List<FoxyUser> {
         val skip = (page - 1) * pageSize!!
 

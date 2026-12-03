@@ -1,6 +1,7 @@
 package net.cakeyfox.foxy.database.core
 
 import com.mongodb.client.model.CountOptions
+import com.mongodb.client.model.FindOneAndDeleteOptions
 import com.mongodb.client.model.FindOneAndUpdateOptions
 import com.mongodb.client.model.ReplaceOptions
 import com.mongodb.client.model.ReturnDocument
@@ -16,26 +17,9 @@ import kotlinx.serialization.serializer
 import org.bson.Document
 import org.bson.conversions.Bson
 
-/**
- * Encodes any `@Serializable` value to a [Document] using [DatabaseClient.json]. Use this for values
- * pushed into nested arrays (`$push`/`$addToSet`): the default codec registry has no POJO codec, so
- * passing a data class directly to `Updates.push` fails at runtime.
- */
 inline fun <reified T> DatabaseClient.encodeToDocument(value: T): Document =
     Document.parse(json.encodeToString(serializer(), value))
 
-/**
- * The single serialization boundary for a Mongo collection.
- *
- * Every document goes through `MongoCollection<Document>` + [DatabaseClient.json] instead of a
- * typed `MongoCollection<T>`: [net.cakeyfox.foxy.database.common.data.MongoDateSerializer] requires a
- * JSON encoder, so no BSON codec can ever decode these models. Encoding/decoding here therefore
- * replicates the proven `Document.parse(json)` / `document.toJson()` round trip used across the
- * codebase.
- *
- * These methods execute directly. Retrying is the caller's responsibility via
- * [DatabaseClient.withRetry], which keeps the retry/connect boundary in one place.
- */
 class TypedCollection<T : Any>(
     private val client: DatabaseClient,
     val collectionName: String,
@@ -77,7 +61,6 @@ class TypedCollection<T : Any>(
 
     suspend fun insertOne(value: T) = raw.insertOne(encode(value))
 
-    /** Escape hatch for documents that need a post-serialization tweak (see `createUser`). */
     suspend fun insertOne(document: Document) = raw.insertOne(document)
 
     suspend fun insertMany(values: List<T>) = raw.insertMany(values.map(::encode))
@@ -122,6 +105,9 @@ class TypedCollection<T : Any>(
     }
 
     suspend fun findOneAndDelete(filter: Bson): T? = raw.findOneAndDelete(filter)?.let(::decode)
+
+    suspend fun deleteOldest(filter: Bson, sort: Bson): T? =
+        raw.findOneAndDelete(filter, FindOneAndDeleteOptions().sort(sort))?.let(::decode)
 
     suspend fun deleteOne(filter: Bson) = raw.deleteOne(filter)
 
